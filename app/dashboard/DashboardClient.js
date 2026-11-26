@@ -1,14 +1,57 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useAuthStore } from '@/store/useAuthStore';
+import {
+  fetchUserTasks,
+  createNewTask,
+  updateExistingTask,
+  deleteExistingTask,
+} from '@/lib/supabase/tasks';
+
+import AnalyticsSection from '@/components/dashboard/AnalyticsSection';
+import TaskFilters from '@/components/dashboard/TaskFilters';
+import KanbanBoard from '@/components/dashboard/KanbanBoard';
+import TaskTableView from '@/components/dashboard/TaskTableView';
+import TaskModal from '@/components/dashboard/TaskModal';
+import DeleteConfirmModal from '@/components/dashboard/DeleteConfirmModal';
+import SchemaNoticeBanner from '@/components/dashboard/SchemaNoticeBanner';
+import { Loader2, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
 
 export default function DashboardClient({ initialUser }) {
   const router = useRouter();
   const { user, setAuthUser, clearAuthUser } = useAuthStore();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  // Task State Management
+  const [tasks, setTasks] = useState([]);
+  const [isLoadingTasks, setIsLoadingTasks] = useState(true);
+  const [isSchemaMissing, setIsSchemaMissing] = useState(false);
+
+  // Filter & View State
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [priorityFilter, setPriorityFilter] = useState('all');
+  const [viewMode, setViewMode] = useState('kanban'); // 'kanban' | 'table'
+
+  // Modal States
+  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState(null);
+  const [isSubmittingTask, setIsSubmittingTask] = useState(false);
+
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [taskToDelete, setTaskToDelete] = useState(null);
+  const [isDeletingTask, setIsDeletingTask] = useState(false);
+
+  // User Notification / Feedback Toast
+  const [toast, setToast] = useState(null);
+
+  const showToast = (type, message) => {
+    setToast({ type, message });
+    setTimeout(() => setToast(null), 3500);
+  };
 
   // Synchronize server-verified profile into Zustand on mount
   useEffect(() => {
@@ -21,11 +64,163 @@ export default function DashboardClient({ initialUser }) {
     }
   }, [initialUser, setAuthUser]);
 
-  // Use Zustand user if synchronized, otherwise fall back to initial server-verified profile
-  const displayName = user?.name || initialUser?.name || 'Team Member';
-  const displayEmail = user?.email || initialUser?.email || '';
-  const displayId = user?.id || initialUser?.id || '';
+  const activeUserId = initialUser?.id || user?.id;
 
+  // Hydrate user tasks from Supabase on mount
+  const loadTasks = async () => {
+    if (!activeUserId) return;
+    setIsLoadingTasks(true);
+    try {
+      const supabase = createClient();
+      const { data, isOfflineOrMissingSchema } = await fetchUserTasks(supabase, activeUserId);
+      setTasks(data || []);
+      setIsSchemaMissing(isOfflineOrMissingSchema);
+    } catch (err) {
+      console.error('Error hydrating tasks:', err);
+    } finally {
+      setIsLoadingTasks(false);
+    }
+  };
+
+  useEffect(() => {
+    loadTasks();
+  }, [activeUserId]);
+
+  // Derived filtered tasks for Board & Table rendering
+  const filteredTasks = useMemo(() => {
+    return tasks.filter((task) => {
+      // Search query filter
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        const matchTitle = (task.title || '').toLowerCase().includes(q);
+        const matchDesc = (task.description || '').toLowerCase().includes(q);
+        if (!matchTitle && !matchDesc) return false;
+      }
+
+      // Status filter
+      if (statusFilter !== 'all' && task.status !== statusFilter) {
+        return false;
+      }
+
+      // Priority filter
+      if (priorityFilter !== 'all' && task.priority !== priorityFilter) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [tasks, searchQuery, statusFilter, priorityFilter]);
+
+  // CRUD Handlers
+  const handleOpenCreate = () => {
+    setEditingTask(null);
+    setIsTaskModalOpen(true);
+  };
+
+  const handleOpenEdit = (task) => {
+    setEditingTask(task);
+    setIsTaskModalOpen(true);
+  };
+
+  const handleTaskSubmit = async (formData) => {
+    if (!activeUserId) return;
+    setIsSubmittingTask(true);
+    const supabase = createClient();
+
+    try {
+      if (editingTask) {
+        // State Mutation (Update)
+        const { data, error } = await updateExistingTask(
+          supabase,
+          editingTask.id,
+          formData,
+          activeUserId
+        );
+        if (error) throw error;
+
+        // Instant DOM / state mutation
+        setTasks((prev) =>
+          prev.map((t) => (t.id === editingTask.id ? { ...t, ...data } : t))
+        );
+        showToast('success', 'Task updated successfully!');
+      } else {
+        // Payload Injection (Create)
+        const { data, error } = await createNewTask(supabase, formData, activeUserId);
+        if (error) throw error;
+
+        // Instant DOM re-render with new item
+        setTasks((prev) => [data, ...prev]);
+        showToast('success', 'Task created successfully!');
+      }
+
+      setIsTaskModalOpen(false);
+      setEditingTask(null);
+    } catch (err) {
+      console.error('Task mutation error:', err);
+      showToast('error', err.message || 'Failed to save task.');
+    } finally {
+      setIsSubmittingTask(false);
+    }
+  };
+
+  // Quick Status Transition
+  const handleStatusChange = async (taskId, newStatus) => {
+    if (!activeUserId) return;
+
+    // Optimistic DOM update
+    const previousTasks = [...tasks];
+    setTasks((prev) =>
+      prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
+    );
+
+    try {
+      const supabase = createClient();
+      const { error } = await updateExistingTask(
+        supabase,
+        taskId,
+        { status: newStatus },
+        activeUserId
+      );
+      if (error) throw error;
+    } catch (err) {
+      console.error('Status mutation failed, rolling back:', err);
+      setTasks(previousTasks);
+      showToast('error', 'Failed to update task status.');
+    }
+  };
+
+  // Destruction (Delete) Handlers
+  const handleOpenDelete = (task) => {
+    setTaskToDelete(task);
+    setIsDeleteModalOpen(true);
+  };
+
+  const handleConfirmDelete = async (taskId) => {
+    if (!activeUserId || !taskId) return;
+    setIsDeletingTask(true);
+
+    // Instant filter from local state
+    const previousTasks = [...tasks];
+    setTasks((prev) => prev.filter((t) => t.id !== taskId));
+
+    try {
+      const supabase = createClient();
+      const { success, error } = await deleteExistingTask(supabase, taskId, activeUserId);
+      if (error || !success) throw error || new Error('Delete operation failed');
+
+      showToast('success', 'Task permanently deleted.');
+      setIsDeleteModalOpen(false);
+      setTaskToDelete(null);
+    } catch (err) {
+      console.error('Task deletion error, rolling back:', err);
+      setTasks(previousTasks);
+      showToast('error', 'Failed to delete task from database.');
+    } finally {
+      setIsDeletingTask(false);
+    }
+  };
+
+  // Sign out handler
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
@@ -41,26 +236,48 @@ export default function DashboardClient({ initialUser }) {
     }
   };
 
+  const displayName = user?.name || initialUser?.name || 'Team Member';
+  const displayEmail = user?.email || initialUser?.email || '';
+
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
+      {/* Toast Notification */}
+      {toast && (
+        <div className="fixed top-4 right-4 z-50 flex items-center space-x-2 px-4 py-3 rounded-lg shadow-lg text-sm animate-in slide-in-from-top duration-200 bg-white border border-slate-200">
+          {toast.type === 'success' ? (
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+          ) : (
+            <AlertCircle className="h-4 w-4 text-red-600" />
+          )}
+          <span className="font-medium text-slate-800">{toast.message}</span>
+        </div>
+      )}
+
       {/* Top Navigation */}
-      <header className="bg-white border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="h-8 w-8 bg-indigo-600 rounded flex items-center justify-center text-white font-bold text-sm">
+            <div className="h-9 w-9 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-base shadow-sm">
               TM
             </div>
-            <span className="font-semibold text-slate-900 text-lg">TaskMatrix</span>
+            <div>
+              <span className="font-bold text-slate-900 text-lg leading-tight block">
+                TaskMatrix
+              </span>
+              <span className="text-[10px] text-indigo-600 uppercase font-semibold tracking-wider block">
+                Sprint 15 Feature Complete
+              </span>
+            </div>
           </div>
 
-          <div className="flex items-center space-x-4">
-            <span className="text-sm text-slate-600 hidden sm:inline-block">
+          <div className="flex items-center space-x-3 sm:space-x-4">
+            <span className="text-xs sm:text-sm text-slate-600 hidden sm:inline-block">
               {displayEmail}
             </span>
             <button
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="py-1.5 px-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded border border-slate-300 transition-colors disabled:opacity-50"
+              className="py-1.5 px-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 transition-colors disabled:opacity-50"
             >
               {isLoggingOut ? 'Logging out...' : 'Log Out'}
             </button>
@@ -68,49 +285,98 @@ export default function DashboardClient({ initialUser }) {
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* Main Container */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
         {/* Welcome Section */}
-        <div className="bg-white rounded-lg border border-slate-200 p-6 mb-6 shadow-sm">
-          <h1 className="text-2xl font-bold text-slate-900">
-            Welcome back, <span className="text-indigo-600">{displayName}</span>!
-          </h1>
-          <p className="text-slate-600 text-sm mt-1">
-            TaskMatrix Sprint 14 Walking Skeleton — Supabase Authenticated Session
-          </p>
-
-          <div className="mt-6 pt-6 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-slate-50 p-4 rounded border border-slate-200">
-              <span className="text-xs uppercase font-semibold text-slate-500 tracking-wider">
-                User Name
-              </span>
-              <p className="text-base font-medium text-slate-900 mt-1">{displayName}</p>
-            </div>
-            <div className="bg-slate-50 p-4 rounded border border-slate-200">
-              <span className="text-xs uppercase font-semibold text-slate-500 tracking-wider">
-                User Email
-              </span>
-              <p className="text-base font-medium text-slate-900 mt-1">{displayEmail}</p>
-            </div>
-            <div className="bg-slate-50 p-4 rounded border border-slate-200">
-              <span className="text-xs uppercase font-semibold text-slate-500 tracking-wider">
-                User UID
-              </span>
-              <p className="text-xs font-mono text-slate-700 mt-2 truncate" title={displayId}>
-                {displayId}
+        <div className="bg-white rounded-xl border border-slate-200 p-6 mb-6 shadow-sm">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 className="text-2xl font-bold text-slate-900">
+                Welcome back, <span className="text-indigo-600">{displayName}</span>!
+              </h1>
+              <p className="text-slate-600 text-sm mt-1">
+                Full BaaS CRUD Architecture & Real-Time Analytical Visualizations
               </p>
             </div>
+            <button
+              onClick={loadTasks}
+              disabled={isLoadingTasks}
+              className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium border border-slate-300 transition-colors self-start sm:self-auto"
+              title="Refresh Tasks from Supabase"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${isLoadingTasks ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
           </div>
         </div>
 
-        {/* Minimal Placeholder Kanban Notice */}
-        <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-5 text-indigo-900 text-sm">
-          <p className="font-semibold">Sprint 14 Walking Skeleton Scope Notice</p>
-          <p className="mt-1 text-indigo-700">
-            Sprint 14 focuses strictly on authentication architecture, routing, and route protection. High-fidelity Kanban board features and task CRUD will be connected in Sprint 15.
-          </p>
-        </div>
+        {/* Database Schema Setup Notice */}
+        <SchemaNoticeBanner isSchemaMissing={isSchemaMissing} />
+
+        {/* Phase 3: Analytics & Visualization Engine */}
+        <AnalyticsSection tasks={tasks} />
+
+        {/* Search, Filter, & View Mode Controls */}
+        <TaskFilters
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          priorityFilter={priorityFilter}
+          onPriorityFilterChange={setPriorityFilter}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          onOpenCreateModal={handleOpenCreate}
+        />
+
+        {/* Main Task Grid / Board */}
+        {isLoadingTasks ? (
+          <div className="bg-white rounded-xl border border-slate-200 p-16 flex flex-col items-center justify-center space-y-3">
+            <Loader2 className="h-8 w-8 text-indigo-600 animate-spin" />
+            <p className="text-sm font-medium text-slate-600">
+              Hydrating task state from Supabase BaaS...
+            </p>
+          </div>
+        ) : viewMode === 'kanban' ? (
+          <KanbanBoard
+            tasks={filteredTasks}
+            onEditTask={handleOpenEdit}
+            onDeleteTask={handleOpenDelete}
+            onStatusChange={handleStatusChange}
+          />
+        ) : (
+          <TaskTableView
+            tasks={filteredTasks}
+            onEditTask={handleOpenEdit}
+            onDeleteTask={handleOpenDelete}
+            onStatusChange={handleStatusChange}
+          />
+        )}
       </main>
+
+      {/* Task Creation / Editing Modal */}
+      <TaskModal
+        isOpen={isTaskModalOpen}
+        onClose={() => {
+          setIsTaskModalOpen(false);
+          setEditingTask(null);
+        }}
+        onSubmit={handleTaskSubmit}
+        initialTask={editingTask}
+        isSubmitting={isSubmittingTask}
+      />
+
+      {/* Delete Confirmation Safety Modal */}
+      <DeleteConfirmModal
+        isOpen={isDeleteModalOpen}
+        onClose={() => {
+          setIsDeleteModalOpen(false);
+          setTaskToDelete(null);
+        }}
+        onConfirm={handleConfirmDelete}
+        task={taskToDelete}
+        isDeleting={isDeletingTask}
+      />
     </div>
   );
 }

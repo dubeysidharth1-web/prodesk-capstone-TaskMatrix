@@ -193,3 +193,95 @@ This document records planned approaches and AI-assisted planning questions. It 
 - [x] 8/8 automated scenario tests passing
 - [x] Production build clean (`npm run build`)
 - [x] README.md and Prompts.md updated while preserving Sprint 13 history
+
+
+---
+
+## 9. Sprint 15 — Feature Complete Prompts & Architectural Decisions
+
+### Prompt 11 — BaaS CRUD Architecture & Row-Level Security (RLS)
+
+**Prompt:**
+> Define the Supabase database schema for TaskMatrix primary resource (`tasks`).
+> Requirements:
+> 1. Fields: `id` (UUID default random), `user_id` (foreign key to `auth.users(id)`), `title`, `description`, `status` (`todo`, `in_progress`, `done`), `priority` (`low`, `medium`, `high`, `urgent`), `due_date`, `created_at`, `updated_at`.
+> 2. Enable Row-Level Security (RLS).
+> 3. Create RLS policies ensuring that authenticated users can only SELECT, INSERT, UPDATE, and DELETE tasks where `user_id = auth.uid()`.
+> 4. Add index on `user_id`, `(user_id, status)`, and `created_at`.
+> 5. Implement an automated trigger for `updated_at`.
+
+**Architectural Outcome & Decisions:**
+- Created `supabase/schema.sql` containing production PostgreSQL DDL with strict RLS policies.
+- Guaranteed data ownership validation at the BaaS layer: unauthorized users cannot query or mutate records belonging to other users.
+- Built `lib/supabase/tasks.js` service abstraction with resilient local caching and schema detection.
+
+### Prompt 12 — Data Hydration & Kanban / Table UI (Phase 1)
+
+**Prompt:**
+> Connect `/dashboard` to Supabase to hydrate tasks explicitly tied to the authenticated user UID on mount.
+> Requirements:
+> 1. Fetch user tasks with `.eq('user_id', user.id)`.
+> 2. Render tasks in a 3-column Kanban board (`To Do`, `In Progress`, `Done`).
+> 3. Provide an alternate Data Table grid view with view mode switcher.
+> 4. Include search by title/description and status/priority filters.
+> 5. Handle empty states, loading skeleton/spinner, and error states.
+
+**Implementation Outcome:**
+- Implemented `lib/supabase/tasks.js` `fetchUserTasks()` querying Supabase tasks table ordered by `created_at DESC`.
+- Created `components/dashboard/KanbanBoard.js` with columns, priority badges, due date calculation (overdue / due today badges), and status transition shortcuts.
+- Created `components/dashboard/TaskTableView.js` for data table view.
+- Created `components/dashboard/TaskFilters.js` for search, status/priority filtering, view switching, and modal trigger.
+
+### Prompt 13 — Payload Injection & State Mutation / Destruction (Phase 1 & 2)
+
+**Prompt:**
+> Implement complete Create, Update, and Delete actions with instant DOM reflection:
+> 1. Create: Modal form to inject new tasks with title, description, status, priority, due date. Persist to Supabase and immediately append to state without hard page reload.
+> 2. Update: Edit action pre-populating target task state in modal. Submits update to Supabase and mutates state array.
+> 3. Delete: Must engineer a safety mechanism (confirmation modal) before permanently destroying cloud document and filtering from local state.
+> 4. Instant UI feedback via toast notifications.
+
+**Implementation Outcome:**
+- Created `components/dashboard/TaskModal.js` supporting both task creation and pre-populated task editing with validation.
+- Created `components/dashboard/DeleteConfirmModal.js` as an explicit safety mechanism requiring user confirmation before permanent destruction.
+- Connected optimistic and instant state updates in `app/dashboard/DashboardClient.js` so user interactions never require hard page reloads.
+
+### Prompt 14 — Analytical Aggregation & Recharts Visualization (Phase 3)
+
+**Prompt:**
+> Build the analytical data visualization engine for Track A:
+> 1. Write JavaScript `.reduce()` and `.map()` utility functions in `lib/utils/analytics.js` to parse raw task data into metrics (status distribution, priority breakdown, completion rate percentage, deadline health).
+> 2. Integrate `recharts` to render dynamic charts (Tasks by Status, Priority Urgency Distribution) on the dashboard.
+> 3. Render KPI metric summary cards for Total Tasks, In Progress, Completed, and Completion Rate %.
+
+**Implementation Outcome:**
+- Built `lib/utils/analytics.js` containing pure functions: `computeStatusDistribution`, `computePriorityDistribution`, `computeCompletionMetrics`, `computeDeadlineHealth`, and `computeWeeklyVelocity`.
+- Built `components/dashboard/AnalyticsSection.js` with responsive Recharts BarCharts, custom tooltips, color-coded cells, and animated completion progress bar.
+- Tested edge cases (empty tasks, zero divisions, dates) via automated unit tests.
+
+### Prompt 15 — Automated Test Suite & Production Verification
+
+**Prompt:**
+> Create automated tests covering Sprint 15 CRUD lifecycle, data ownership, analytics utilities, and verify production build.
+
+**Implementation Outcome:**
+- Built `tests/analytics.test.mjs` (7 unit tests for analytics pipelines).
+- Built `tests/crud-scenarios.test.mjs` (8 integration tests verifying user hydration, ownership rejection, create injection, update mutation, delete safety, and fallback persistence).
+- All 23 tests pass (15 Sprint 15 tests + 8 Sprint 14 auth tests).
+- Production build verified with `npm run build` (compiled clean with 0 errors).
+
+---
+
+## 10. Sprint 15 Feature Complete Status
+
+**Sprint 15 Status:** Completed & Fully Verified
+- [x] Supabase PostgreSQL Schema with Row-Level Security (RLS) in `supabase/schema.sql`
+- [x] Phase 1: Data Hydration (Read) querying user-owned tasks (`user_id = auth.uid()`)
+- [x] Phase 1: Payload Injection (Create) modal persisting to BaaS and updating DOM
+- [x] Phase 2: State Mutation (Update) pre-populated modal mutating database and local state
+- [x] Phase 2: Destruction (Delete) safety confirmation modal permanently destroying document and filtering state
+- [x] Phase 3: Analytical `.reduce()` & `.map()` pipelines in `lib/utils/analytics.js`
+- [x] Phase 3: Recharts enterprise visualization engine in `components/dashboard/AnalyticsSection.js`
+- [x] Both Kanban Board and Data Table views with live search and status/priority filters
+- [x] Automated test suite passing (23/23 tests)
+- [x] Production build clean (`npm run build`)
