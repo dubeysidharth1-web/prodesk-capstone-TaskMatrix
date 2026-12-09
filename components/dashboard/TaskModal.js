@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { X, Calendar, AlertCircle, Loader2 } from 'lucide-react';
+import { toCanonicalDueDate, toDateInputValue } from '@/lib/utils/dates';
 
 export default function TaskModal({
   isOpen,
@@ -26,9 +27,7 @@ export default function TaskModal({
       setDescription(initialTask.description || '');
       setStatus(initialTask.status || 'todo');
       setPriority(initialTask.priority || 'medium');
-      setDueDate(
-        initialTask.due_date ? initialTask.due_date.split('T')[0] : ''
-      );
+      setDueDate(toDateInputValue(initialTask.due_date));
     } else {
       setTitle('');
       setDescription('');
@@ -54,7 +53,7 @@ export default function TaskModal({
       description: description.trim(),
       status,
       priority,
-      due_date: dueDate ? new Date(dueDate).toISOString() : null,
+      due_date: toCanonicalDueDate(dueDate),
     });
   };
 

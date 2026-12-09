@@ -73,18 +73,21 @@ class MockSupabaseDB {
       }),
       delete: () => ({
         eq: (col1, val1) => ({
-          eq: (col2, val2) => {
-            const index = self.tableData.findIndex(
-              (r) => r[col1] === val1 && r[col2] === val2
-            );
-            if (index === -1) {
-              return Promise.resolve({
-                error: { message: 'Row not found or user unauthorized' },
-              });
-            }
-            self.tableData.splice(index, 1);
-            return Promise.resolve({ error: null });
-          },
+          eq: (col2, val2) => ({
+            select: () => {
+              const index = self.tableData.findIndex(
+                (r) => r[col1] === val1 && r[col2] === val2
+              );
+              if (index === -1) {
+                return Promise.resolve({
+                  data: [],
+                  error: null,
+                });
+              }
+              const [deleted] = self.tableData.splice(index, 1);
+              return Promise.resolve({ data: [deleted], error: null });
+            },
+          }),
         }),
       }),
     };
@@ -249,4 +252,112 @@ test('CRUD Scenario 8: Local fallback seed generation provides 5 high-fidelity s
     assert.ok(task.status);
     assert.ok(task.priority);
   });
+});
+
+test('CRUD Scenario 9: Zero-row delete is detected and reported as failure when Supabase returns empty data with null error', async () => {
+  const userId = 'user-uuid-zero';
+  const mockDB = new MockSupabaseDB([
+    { id: 'existing-task', user_id: userId, title: 'Owned task', status: 'todo' },
+  ]);
+
+  // Simulate deleting a nonexistent task ID where PostgREST returns { data: [], error: null }
+  const { success, error } = await deleteExistingTask(mockDB, 'nonexistent-task-id', userId);
+
+  assert.equal(success, false);
+  assert.ok(error instanceof Error);
+  assert.match(error.message, /not found|permission/i);
+  assert.equal(mockDB.tableData.length, 1);
+});
+
+test('CRUD Scenario 10: fetchUserTasks surfaces non-schema database errors without falling back', async () => {
+  const mockErrorClient = {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          order: () =>
+            Promise.resolve({
+              data: null,
+              error: { code: '42501', message: 'new row violates row-level security policy' },
+            }),
+        }),
+      }),
+    }),
+  };
+
+  const { data, error, isOfflineOrMissingSchema } = await fetchUserTasks(
+    mockErrorClient,
+    'user-rls-1'
+  );
+
+  assert.deepEqual(data, []);
+  assert.equal(isOfflineOrMissingSchema, false);
+  assert.ok(error);
+  assert.equal(error.code, '42501');
+});
+
+test('CRUD Scenario 11: fetchUserTasks surfaces unexpected thrown errors instead of masking them as missing schema', async () => {
+  const mockThrowingClient = {
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          order: () => Promise.reject(new Error('Unexpected JWT decode failure')),
+        }),
+      }),
+    }),
+  };
+
+  const { data, error, isOfflineOrMissingSchema } = await fetchUserTasks(
+    mockThrowingClient,
+    'user-throw-1'
+  );
+
+  assert.deepEqual(data, []);
+  assert.equal(isOfflineOrMissingSchema, false);
+  assert.ok(error);
+  assert.match(error.message, /JWT decode failure/);
+});
+
+test('CRUD Scenario 12: updateExistingTask returns full updated row including updated_at and protects immutable fields', async () => {
+  const userId = 'user-sync-1';
+  const taskId = 'task-sync-1';
+  const mockDB = new MockSupabaseDB([
+    {
+      id: taskId,
+      user_id: userId,
+      title: 'Sync Task',
+      status: 'todo',
+      updated_at: '2026-01-01T00:00:00.000Z',
+    },
+  ]);
+
+  const { data, error } = await updateExistingTask(
+    mockDB,
+    taskId,
+    { id: 'hijacked-id', user_id: 'attacker', status: 'in_progress', due_date: '2026-11-26' },
+    userId
+  );
+
+  assert.equal(error, null);
+  assert.equal(data.id, taskId);
+  assert.equal(data.user_id, userId);
+  assert.equal(data.status, 'in_progress');
+  assert.equal(data.due_date, '2026-11-26T00:00:00.000Z');
+  assert.notEqual(data.updated_at, '2026-01-01T00:00:00.000Z');
+});
+
+test('CRUD Scenario 13: Input validation rejects missing IDs or blank titles', async () => {
+  const mockDB = new MockSupabaseDB([]);
+
+  const missingUserCreate = await createNewTask(mockDB, { title: 'Test' }, '');
+  assert.ok(missingUserCreate.error);
+
+  const blankTitleCreate = await createNewTask(mockDB, { title: '   ' }, 'user-1');
+  assert.ok(blankTitleCreate.error);
+
+  const blankTitleUpdate = await updateExistingTask(mockDB, 'task-1', { title: '  ' }, 'user-1');
+  assert.ok(blankTitleUpdate.error);
+
+  const missingIdDelete = await deleteExistingTask(mockDB, '', 'user-1');
+  assert.equal(missingIdDelete.success, false);
+  assert.ok(missingIdDelete.error);
 });

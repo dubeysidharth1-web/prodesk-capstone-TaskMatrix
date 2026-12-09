@@ -1,6 +1,7 @@
 'use client';
 
 import { Edit3, Trash2, Calendar, AlertCircle, ArrowRight, ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { classifyDueDate } from '@/lib/utils/dates';
 
 const COLUMNS = [
   {
@@ -32,27 +33,6 @@ const PRIORITY_BADGES = {
   medium: 'bg-blue-50 text-blue-700 border-blue-200',
   low: 'bg-slate-50 text-slate-600 border-slate-200',
 };
-
-function formatDueDate(dueDateStr) {
-  if (!dueDateStr) return null;
-  const due = new Date(dueDateStr);
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  due.setHours(0, 0, 0, 0);
-
-  const diffTime = due.getTime() - now.getTime();
-  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-
-  const formattedDate = due.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-
-  if (diffDays < 0) {
-    return { text: `Overdue (${formattedDate})`, isOverdue: true };
-  } else if (diffDays === 0) {
-    return { text: 'Due Today', isToday: true };
-  } else {
-    return { text: formattedDate, isUpcoming: true };
-  }
-}
 
 export default function KanbanBoard({
   tasks = [],
@@ -89,7 +69,7 @@ export default function KanbanBoard({
                 </div>
               ) : (
                 columnTasks.map((task) => {
-                  const dueInfo = formatDueDate(task.due_date);
+                  const dueInfo = classifyDueDate(task.due_date);
                   const priorityClass =
                     PRIORITY_BADGES[task.priority] || PRIORITY_BADGES.medium;
 

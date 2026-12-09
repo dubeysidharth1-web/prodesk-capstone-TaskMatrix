@@ -1,6 +1,7 @@
 'use client';
 
-import { Edit3, Trash2, Calendar, AlertCircle } from 'lucide-react';
+import { Edit3, Trash2 } from 'lucide-react';
+import { formatDueDateLong } from '@/lib/utils/dates';
 
 const STATUS_LABELS = {
   todo: { label: 'To Do', badge: 'bg-slate-100 text-slate-700' },
@@ -47,13 +48,7 @@ export default function TaskTableView({
               const status = STATUS_LABELS[task.status] || STATUS_LABELS.todo;
               const priorityClass =
                 PRIORITY_LABELS[task.priority] || PRIORITY_LABELS.medium;
-              const formattedDate = task.due_date
-                ? new Date(task.due_date).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                  })
-                : 'No deadline';
+              const formattedDate = formatDueDateLong(task.due_date);
 
               return (
                 <tr key={task.id} className="hover:bg-slate-50/80 transition-colors">

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -29,6 +29,7 @@ export default function DashboardClient({ initialUser }) {
   const [tasks, setTasks] = useState([]);
   const [isLoadingTasks, setIsLoadingTasks] = useState(true);
   const [isSchemaMissing, setIsSchemaMissing] = useState(false);
+  const [loadError, setLoadError] = useState(null);
 
   // Filter & View State
   const [searchQuery, setSearchQuery] = useState('');
@@ -47,11 +48,23 @@ export default function DashboardClient({ initialUser }) {
 
   // User Notification / Feedback Toast
   const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
 
-  const showToast = (type, message) => {
+  const showToast = useCallback((type, message) => {
     setToast({ type, message });
-    setTimeout(() => setToast(null), 3500);
-  };
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   // Synchronize server-verified profile into Zustand on mount
   useEffect(() => {
@@ -67,24 +80,41 @@ export default function DashboardClient({ initialUser }) {
   const activeUserId = initialUser?.id || user?.id;
 
   // Hydrate user tasks from Supabase on mount
-  const loadTasks = async () => {
+  const loadTasks = useCallback(async () => {
     if (!activeUserId) return;
     setIsLoadingTasks(true);
+    setLoadError(null);
     try {
       const supabase = createClient();
-      const { data, isOfflineOrMissingSchema } = await fetchUserTasks(supabase, activeUserId);
-      setTasks(data || []);
+      const { data, error, isOfflineOrMissingSchema } = await fetchUserTasks(
+        supabase,
+        activeUserId
+      );
       setIsSchemaMissing(isOfflineOrMissingSchema);
+
+      if (error && !isOfflineOrMissingSchema) {
+        const message = error.message || 'Failed to load tasks from Supabase.';
+        setTasks([]);
+        setLoadError(message);
+        showToast('error', message);
+        return;
+      }
+
+      setTasks(data || []);
     } catch (err) {
       console.error('Error hydrating tasks:', err);
+      const message = err?.message || 'Unexpected error while loading tasks.';
+      setTasks([]);
+      setLoadError(message);
+      showToast('error', message);
     } finally {
       setIsLoadingTasks(false);
     }
-  };
+  }, [activeUserId, showToast]);
 
   useEffect(() => {
     loadTasks();
-  }, [activeUserId]);
+  }, [loadTasks]);
 
   // Derived filtered tasks for Board & Table rendering
   const filteredTasks = useMemo(() => {
@@ -130,13 +160,16 @@ export default function DashboardClient({ initialUser }) {
     try {
       if (editingTask) {
         // State Mutation (Update)
-        const { data, error } = await updateExistingTask(
+        const { data, error, isFallback } = await updateExistingTask(
           supabase,
           editingTask.id,
           formData,
           activeUserId
         );
-        if (error) throw error;
+        if (error || !data) {
+          throw error || new Error('Task not found or update failed.');
+        }
+        if (isFallback) setIsSchemaMissing(true);
 
         // Instant DOM / state mutation
         setTasks((prev) =>
@@ -145,8 +178,15 @@ export default function DashboardClient({ initialUser }) {
         showToast('success', 'Task updated successfully!');
       } else {
         // Payload Injection (Create)
-        const { data, error } = await createNewTask(supabase, formData, activeUserId);
-        if (error) throw error;
+        const { data, error, isFallback } = await createNewTask(
+          supabase,
+          formData,
+          activeUserId
+        );
+        if (error || !data) {
+          throw error || new Error('Task creation failed.');
+        }
+        if (isFallback) setIsSchemaMissing(true);
 
         // Instant DOM re-render with new item
         setTasks((prev) => [data, ...prev]);
@@ -167,25 +207,37 @@ export default function DashboardClient({ initialUser }) {
   const handleStatusChange = async (taskId, newStatus) => {
     if (!activeUserId) return;
 
-    // Optimistic DOM update
-    const previousTasks = [...tasks];
+    // Optimistic DOM update (capture only the target task so concurrent updates aren't clobbered)
+    const previousTask = tasks.find((t) => t.id === taskId) || null;
     setTasks((prev) =>
       prev.map((t) => (t.id === taskId ? { ...t, status: newStatus } : t))
     );
 
     try {
       const supabase = createClient();
-      const { error } = await updateExistingTask(
+      const { data, error, isFallback } = await updateExistingTask(
         supabase,
         taskId,
         { status: newStatus },
         activeUserId
       );
-      if (error) throw error;
+      if (error || !data) {
+        throw error || new Error('Failed to update task status.');
+      }
+      if (isFallback) setIsSchemaMissing(true);
+
+      // Synchronize returned database row (e.g., updated_at) with local state
+      setTasks((prev) =>
+        prev.map((t) => (t.id === taskId ? { ...t, ...data } : t))
+      );
     } catch (err) {
       console.error('Status mutation failed, rolling back:', err);
-      setTasks(previousTasks);
-      showToast('error', 'Failed to update task status.');
+      if (previousTask) {
+        setTasks((prev) =>
+          prev.map((t) => (t.id === taskId ? previousTask : t))
+        );
+      }
+      showToast('error', err?.message || 'Failed to update task status.');
     }
   };
 
@@ -199,22 +251,35 @@ export default function DashboardClient({ initialUser }) {
     if (!activeUserId || !taskId) return;
     setIsDeletingTask(true);
 
-    // Instant filter from local state
-    const previousTasks = [...tasks];
+    // Instant filter from local state (restore only the target task on rollback)
+    const deletedIndex = tasks.findIndex((t) => t.id === taskId);
+    const deletedTask = deletedIndex >= 0 ? tasks[deletedIndex] : null;
     setTasks((prev) => prev.filter((t) => t.id !== taskId));
 
     try {
       const supabase = createClient();
-      const { success, error } = await deleteExistingTask(supabase, taskId, activeUserId);
+      const { success, error, isFallback } = await deleteExistingTask(
+        supabase,
+        taskId,
+        activeUserId
+      );
       if (error || !success) throw error || new Error('Delete operation failed');
+      if (isFallback) setIsSchemaMissing(true);
 
       showToast('success', 'Task permanently deleted.');
       setIsDeleteModalOpen(false);
       setTaskToDelete(null);
     } catch (err) {
       console.error('Task deletion error, rolling back:', err);
-      setTasks(previousTasks);
-      showToast('error', 'Failed to delete task from database.');
+      if (deletedTask) {
+        setTasks((prev) => {
+          if (prev.some((t) => t.id === taskId)) return prev;
+          const next = [...prev];
+          next.splice(Math.min(deletedIndex, next.length), 0, deletedTask);
+          return next;
+        });
+      }
+      showToast('error', err?.message || 'Failed to delete task from database.');
     } finally {
       setIsDeletingTask(false);
     }
@@ -312,6 +377,32 @@ export default function DashboardClient({ initialUser }) {
 
         {/* Database Schema Setup Notice */}
         <SchemaNoticeBanner isSchemaMissing={isSchemaMissing} />
+
+        {/* Non-Schema Task Hydration Error Banner */}
+        {loadError && (
+          <div
+            role="alert"
+            className="bg-red-50 border-l-4 border-red-500 p-4 mb-6 rounded-r-lg shadow-sm flex items-center justify-between gap-4"
+          >
+            <div className="flex items-start space-x-3">
+              <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <h4 className="text-sm font-semibold text-red-900">
+                  Unable to load tasks
+                </h4>
+                <p className="text-xs text-red-700 mt-0.5">{loadError}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={loadTasks}
+              disabled={isLoadingTasks}
+              className="whitespace-nowrap px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors disabled:opacity-50"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Phase 3: Analytics & Visualization Engine */}
         <AnalyticsSection tasks={tasks} />
