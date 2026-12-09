@@ -285,3 +285,47 @@ This document records planned approaches and AI-assisted planning questions. It 
 - [x] Both Kanban Board and Data Table views with live search and status/priority filters
 - [x] Automated test suite passing (23/23 tests)
 - [x] Production build clean (`npm run build`)
+
+---
+
+## 11. Sprint 16 — The AI Injection & Polish Prompts & Architectural Decisions
+
+### Prompt 16 — Track A: Mobile Responsiveness, Hamburger Menu & Viewport Audit (P0)
+
+**Prompt:**
+> Implement Sprint 16 Track A Phase 1 responsiveness under Code Freeze:
+> 1. Add an accessible responsive Hamburger Menu in the dashboard header for mobile viewports (`< md`), exposing user identity, Board/Table view switching, Create Task, Refresh, and Log Out.
+> 2. Eliminate horizontal overflow on mobile viewports (e.g., iPhone 14 Pro 390px) across header, KPI summary cards, Recharts wrappers, filters, and modals.
+> 3. Preserve existing `overflow-x-auto` isolation on `TaskTableView`.
+
+**Implementation Outcome:**
+- Updated `app/dashboard/DashboardClient.js` with an accessible mobile Hamburger Menu (`aria-expanded`, `aria-controls="mobile-nav-menu"`) and `overflow-x-hidden` shell.
+- Hardened responsive grids, spacing, and `min-w-0` wrapping in `components/dashboard/AnalyticsSection.js`, `components/dashboard/TaskFilters.js`, `components/dashboard/TaskModal.js`, and `components/dashboard/DeleteConfirmModal.js`.
+
+### Prompt 17 — Track A: Server-Side Gemini AI Sub-steps Micro-Feature (P1)
+
+**Prompt:**
+> Add ONE targeted AI micro-feature without changing the database schema:
+> 1. Build `POST /api/ai/substeps` using `@google/generative-ai` and server-side `GEMINI_API_KEY` (never exposing secrets in the client bundle).
+> 2. Verify authenticated Supabase session (`401`), validate payload (`400`), enforce strict JSON schema output (`{"substeps": ["..."]}`), and handle missing key / upstream errors gracefully.
+> 3. Wire an "AI Sub-steps" trigger inside `TaskModal` that inserts generated checklist steps into the task description without overwriting existing notes.
+
+**Implementation Outcome:**
+- Created `lib/ai/substeps.js` with pure request validation, strict JSON prompt construction, defensive JSON parsing, and checklist formatting helpers.
+- Created `app/api/ai/substeps/route.js` authenticated via `@/lib/supabase/server` and powered by `@google/generative-ai`.
+- Added the "AI Sub-steps" button and inline loading/error states to `components/dashboard/TaskModal.js`.
+- Documented `GEMINI_API_KEY` in `.env.local.example`.
+
+### Prompt 18 — Track A: Sonner Toasts, Skeleton Loaders & Branded Empty States (P2)
+
+**Prompt:**
+> Polish micro-interactions and fallback UX:
+> 1. Replace custom/blocking feedback with `sonner` non-blocking toast notifications mounted globally in `app/layout.js`.
+> 2. Replace blank/generic loading spinners with animated CSS skeleton loaders (`DashboardSkeleton`).
+> 3. Render branded empty states (`EmptyTasksState`) instructing the user on their next action for both zero-task and filtered-empty states.
+
+**Implementation Outcome:**
+- Mounted `<Toaster position="top-right" richColors closeButton />` in `app/layout.js` and migrated `DashboardClient.js` and `TaskModal.js` notifications to `sonner`.
+- Created `components/dashboard/DashboardSkeleton.js` for Kanban and Table loading states.
+- Created `components/dashboard/EmptyTasksState.js` with `+ Create Your First Task` and `Reset Filters` CTAs.
+- Added `tests/ai-substeps.test.mjs` covering AI payload validation, strict prompt formatting, JSON response parsing, and description formatting.

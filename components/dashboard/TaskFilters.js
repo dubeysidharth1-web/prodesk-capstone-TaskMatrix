@@ -37,13 +37,14 @@ export default function TaskFilters({
         </div>
 
         {/* Filter Controls & View Switcher */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full md:w-auto">
           {/* Status Filter */}
           <div className="flex items-center space-x-1.5">
             <span className="text-xs font-medium text-slate-500 hidden sm:inline-block">Status:</span>
             <select
               value={statusFilter}
               onChange={(e) => onStatusFilterChange(e.target.value)}
+              aria-label="Filter by status"
               className="text-xs py-2 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="all">All Statuses</option>
@@ -59,6 +60,7 @@ export default function TaskFilters({
             <select
               value={priorityFilter}
               onChange={(e) => onPriorityFilterChange(e.target.value)}
+              aria-label="Filter by priority"
               className="text-xs py-2 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="all">All Priorities</option>
@@ -72,6 +74,7 @@ export default function TaskFilters({
           {/* View Mode Toggle */}
           <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
             <button
+              type="button"
               onClick={() => onViewModeChange('kanban')}
               className={`inline-flex items-center space-x-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
                 viewMode === 'kanban'
@@ -84,6 +87,7 @@ export default function TaskFilters({
               <span className="hidden sm:inline">Board</span>
             </button>
             <button
+              type="button"
               onClick={() => onViewModeChange('table')}
               className={`inline-flex items-center space-x-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors ${
                 viewMode === 'table'
@@ -99,8 +103,9 @@ export default function TaskFilters({
 
           {/* Primary Create Button */}
           <button
+            type="button"
             onClick={onOpenCreateModal}
-            className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-colors ml-auto sm:ml-0"
+            className="inline-flex items-center justify-center space-x-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-colors w-full sm:w-auto sm:ml-auto md:ml-0"
           >
             <Plus className="h-4 w-4" />
             <span>Add Task</span>

@@ -42,24 +42,25 @@ export default function AnalyticsSection({ tasks = [] }) {
   const deadlineData = computeDeadlineHealth(tasks);
 
   return (
-    <section className="bg-white rounded-xl border border-slate-200 p-6 mb-6 shadow-sm">
+    <section className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 mb-6 shadow-sm">
       {/* Section Header */}
-      <div className="flex items-center justify-between border-b border-slate-100 pb-4 mb-6">
-        <div className="flex items-center space-x-2.5">
-          <div className="h-8 w-8 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4 mb-5 sm:mb-6">
+        <div className="flex items-center space-x-2.5 min-w-0">
+          <div className="h-8 w-8 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600 flex-shrink-0">
             <BarChart2 className="h-4 w-4" />
           </div>
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">Agile Analytics & Health</h2>
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">Agile Analytics & Health</h2>
             <p className="text-xs text-slate-500">
-              Aggregated real-time metrics computed via JavaScript reduce() and map() pipelines
+              Real-time sprint metrics across your TaskMatrix backlog
             </p>
           </div>
         </div>
 
         <button
+          type="button"
           onClick={() => setIsExpanded(!isExpanded)}
-          className="text-xs text-slate-500 hover:text-slate-800 flex items-center space-x-1 py-1 px-2 rounded hover:bg-slate-50 transition-colors"
+          className="text-xs text-slate-500 hover:text-slate-800 flex items-center space-x-1 py-1.5 px-2.5 rounded-lg hover:bg-slate-50 border border-slate-200 sm:border-transparent transition-colors"
         >
           <span>{isExpanded ? 'Collapse' : 'Expand'}</span>
           {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
@@ -67,49 +68,49 @@ export default function AnalyticsSection({ tasks = [] }) {
       </div>
 
       {/* KPI Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
         {/* Total Tasks */}
-        <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 flex items-center space-x-3.5">
-          <div className="h-10 w-10 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center flex-shrink-0">
-            <ListTodo className="h-5 w-5" />
+        <div className="bg-slate-50 p-3 sm:p-4 rounded-lg border border-slate-200 flex items-center space-x-3 min-w-0">
+          <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg bg-blue-100 text-blue-600 flex items-center justify-center flex-shrink-0">
+            <ListTodo className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Tasks</p>
-            <p className="text-2xl font-bold text-slate-900">{metrics.total}</p>
+          <div className="min-w-0">
+            <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 truncate">Total Tasks</p>
+            <p className="text-xl sm:text-2xl font-bold text-slate-900">{metrics.total}</p>
           </div>
         </div>
 
         {/* In Progress */}
-        <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 flex items-center space-x-3.5">
-          <div className="h-10 w-10 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center flex-shrink-0">
-            <Clock className="h-5 w-5" />
+        <div className="bg-slate-50 p-3 sm:p-4 rounded-lg border border-slate-200 flex items-center space-x-3 min-w-0">
+          <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center flex-shrink-0">
+            <Clock className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">In Progress</p>
-            <p className="text-2xl font-bold text-indigo-600">{metrics.inProgress}</p>
+          <div className="min-w-0">
+            <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 truncate">In Progress</p>
+            <p className="text-xl sm:text-2xl font-bold text-indigo-600">{metrics.inProgress}</p>
           </div>
         </div>
 
         {/* Completed */}
-        <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 flex items-center space-x-3.5">
-          <div className="h-10 w-10 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center flex-shrink-0">
-            <CheckCircle2 className="h-5 w-5" />
+        <div className="bg-slate-50 p-3 sm:p-4 rounded-lg border border-slate-200 flex items-center space-x-3 min-w-0">
+          <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg bg-emerald-100 text-emerald-600 flex items-center justify-center flex-shrink-0">
+            <CheckCircle2 className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Completed</p>
-            <p className="text-2xl font-bold text-emerald-600">{metrics.completed}</p>
+          <div className="min-w-0">
+            <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 truncate">Completed</p>
+            <p className="text-xl sm:text-2xl font-bold text-emerald-600">{metrics.completed}</p>
           </div>
         </div>
 
         {/* Velocity / Completion Rate */}
-        <div className="bg-slate-50 p-4 rounded-lg border border-slate-200 flex items-center space-x-3.5">
-          <div className="h-10 w-10 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center flex-shrink-0">
-            <TrendingUp className="h-5 w-5" />
+        <div className="bg-slate-50 p-3 sm:p-4 rounded-lg border border-slate-200 flex items-center space-x-3 min-w-0">
+          <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center flex-shrink-0">
+            <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5" />
           </div>
-          <div className="flex-1">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Completion</p>
-              <span className="text-xs font-bold text-purple-700">{metrics.completionRate}%</span>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-1">
+              <p className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-500 truncate">Completion</p>
+              <span className="text-xs font-bold text-purple-700 hidden sm:inline">{metrics.completionRate}%</span>
             </div>
             <p className="text-xl font-bold text-slate-900 mt-0.5">{metrics.completionRate}%</p>
             <div className="w-full bg-slate-200 rounded-full h-1.5 mt-1.5 overflow-hidden">
@@ -124,9 +125,9 @@ export default function AnalyticsSection({ tasks = [] }) {
 
       {/* Visualizations Grid */}
       {isExpanded && isMounted && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 pt-2">
           {/* Chart 1: Status Distribution */}
-          <div className="bg-slate-50/70 p-4 rounded-xl border border-slate-200">
+          <div className="bg-slate-50/70 p-4 rounded-xl border border-slate-200 min-w-0">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
                 Tasks by Status
@@ -160,7 +161,7 @@ export default function AnalyticsSection({ tasks = [] }) {
           </div>
 
           {/* Chart 2: Priority Distribution */}
-          <div className="bg-slate-50/70 p-4 rounded-xl border border-slate-200">
+          <div className="bg-slate-50/70 p-4 rounded-xl border border-slate-200 min-w-0">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
                 Tasks by Priority

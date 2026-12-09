@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
 import { useAuthStore } from '@/store/useAuthStore';
 import {
@@ -18,7 +19,18 @@ import TaskTableView from '@/components/dashboard/TaskTableView';
 import TaskModal from '@/components/dashboard/TaskModal';
 import DeleteConfirmModal from '@/components/dashboard/DeleteConfirmModal';
 import SchemaNoticeBanner from '@/components/dashboard/SchemaNoticeBanner';
-import { Loader2, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
+import DashboardSkeleton from '@/components/dashboard/DashboardSkeleton';
+import EmptyTasksState from '@/components/dashboard/EmptyTasksState';
+import {
+  AlertCircle,
+  RefreshCw,
+  Menu,
+  X,
+  Plus,
+  LayoutGrid,
+  Table as TableIcon,
+  LogOut,
+} from 'lucide-react';
 
 export default function DashboardClient({ initialUser }) {
   const router = useRouter();
@@ -46,25 +58,8 @@ export default function DashboardClient({ initialUser }) {
   const [taskToDelete, setTaskToDelete] = useState(null);
   const [isDeletingTask, setIsDeletingTask] = useState(false);
 
-  // User Notification / Feedback Toast
-  const [toast, setToast] = useState(null);
-  const toastTimerRef = useRef(null);
-
-  const showToast = useCallback((type, message) => {
-    setToast({ type, message });
-    if (toastTimerRef.current) {
-      clearTimeout(toastTimerRef.current);
-    }
-    toastTimerRef.current = setTimeout(() => setToast(null), 3500);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (toastTimerRef.current) {
-        clearTimeout(toastTimerRef.current);
-      }
-    };
-  }, []);
+  // Mobile Hamburger Menu State
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Synchronize server-verified profile into Zustand on mount
   useEffect(() => {
@@ -96,7 +91,7 @@ export default function DashboardClient({ initialUser }) {
         const message = error.message || 'Failed to load tasks from Supabase.';
         setTasks([]);
         setLoadError(message);
-        showToast('error', message);
+        toast.error(message);
         return;
       }
 
@@ -106,11 +101,11 @@ export default function DashboardClient({ initialUser }) {
       const message = err?.message || 'Unexpected error while loading tasks.';
       setTasks([]);
       setLoadError(message);
-      showToast('error', message);
+      toast.error(message);
     } finally {
       setIsLoadingTasks(false);
     }
-  }, [activeUserId, showToast]);
+  }, [activeUserId]);
 
   useEffect(() => {
     loadTasks();
@@ -141,8 +136,15 @@ export default function DashboardClient({ initialUser }) {
     });
   }, [tasks, searchQuery, statusFilter, priorityFilter]);
 
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setStatusFilter('all');
+    setPriorityFilter('all');
+  };
+
   // CRUD Handlers
   const handleOpenCreate = () => {
+    setIsMobileMenuOpen(false);
     setEditingTask(null);
     setIsTaskModalOpen(true);
   };
@@ -175,7 +177,7 @@ export default function DashboardClient({ initialUser }) {
         setTasks((prev) =>
           prev.map((t) => (t.id === editingTask.id ? { ...t, ...data } : t))
         );
-        showToast('success', 'Task updated successfully!');
+        toast.success('Task updated successfully!');
       } else {
         // Payload Injection (Create)
         const { data, error, isFallback } = await createNewTask(
@@ -190,14 +192,14 @@ export default function DashboardClient({ initialUser }) {
 
         // Instant DOM re-render with new item
         setTasks((prev) => [data, ...prev]);
-        showToast('success', 'Task created successfully!');
+        toast.success('Task created successfully!');
       }
 
       setIsTaskModalOpen(false);
       setEditingTask(null);
     } catch (err) {
       console.error('Task mutation error:', err);
-      showToast('error', err.message || 'Failed to save task.');
+      toast.error(err.message || 'Failed to save task.');
     } finally {
       setIsSubmittingTask(false);
     }
@@ -237,7 +239,7 @@ export default function DashboardClient({ initialUser }) {
           prev.map((t) => (t.id === taskId ? previousTask : t))
         );
       }
-      showToast('error', err?.message || 'Failed to update task status.');
+      toast.error(err?.message || 'Failed to update task status.');
     }
   };
 
@@ -266,7 +268,7 @@ export default function DashboardClient({ initialUser }) {
       if (error || !success) throw error || new Error('Delete operation failed');
       if (isFallback) setIsSchemaMissing(true);
 
-      showToast('success', 'Task permanently deleted.');
+      toast.success('Task permanently deleted.');
       setIsDeleteModalOpen(false);
       setTaskToDelete(null);
     } catch (err) {
@@ -279,7 +281,7 @@ export default function DashboardClient({ initialUser }) {
           return next;
         });
       }
-      showToast('error', err?.message || 'Failed to delete task from database.');
+      toast.error(err?.message || 'Failed to delete task from database.');
     } finally {
       setIsDeletingTask(false);
     }
@@ -305,65 +307,160 @@ export default function DashboardClient({ initialUser }) {
   const displayEmail = user?.email || initialUser?.email || '';
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
-      {/* Toast Notification */}
-      {toast && (
-        <div className="fixed top-4 right-4 z-50 flex items-center space-x-2 px-4 py-3 rounded-lg shadow-lg text-sm animate-in slide-in-from-top duration-200 bg-white border border-slate-200">
-          {toast.type === 'success' ? (
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-          ) : (
-            <AlertCircle className="h-4 w-4 text-red-600" />
-          )}
-          <span className="font-medium text-slate-800">{toast.message}</span>
-        </div>
-      )}
-
+    <div className="min-h-screen bg-slate-50 text-slate-900 pb-16 overflow-x-hidden">
       {/* Top Navigation */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="h-9 w-9 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-base shadow-sm">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+          <div className="flex items-center space-x-3 min-w-0">
+            <div className="h-9 w-9 bg-indigo-600 rounded-lg flex items-center justify-center text-white font-bold text-base shadow-sm flex-shrink-0">
               TM
             </div>
-            <div>
-              <span className="font-bold text-slate-900 text-lg leading-tight block">
+            <div className="min-w-0">
+              <span className="font-bold text-slate-900 text-lg leading-tight block truncate">
                 TaskMatrix
               </span>
-              <span className="text-[10px] text-indigo-600 uppercase font-semibold tracking-wider block">
-                Sprint 15 Feature Complete
+              <span className="text-[10px] text-indigo-600 uppercase font-semibold tracking-wider block truncate">
+                Sprint 16 AI & Polish
               </span>
             </div>
           </div>
 
-          <div className="flex items-center space-x-3 sm:space-x-4">
-            <span className="text-xs sm:text-sm text-slate-600 hidden sm:inline-block">
+          {/* Desktop Navigation Controls */}
+          <div className="hidden md:flex items-center space-x-3">
+            <span className="text-sm text-slate-600 max-w-[220px] truncate">
               {displayEmail}
             </span>
             <button
+              type="button"
+              onClick={handleOpenCreate}
+              className="inline-flex items-center space-x-1.5 py-1.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+              <span>New Task</span>
+            </button>
+            <button
+              type="button"
               onClick={handleLogout}
               disabled={isLoggingOut}
-              className="py-1.5 px-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 transition-colors disabled:opacity-50"
+              className="inline-flex items-center space-x-1.5 py-1.5 px-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 transition-colors disabled:opacity-50"
             >
-              {isLoggingOut ? 'Logging out...' : 'Log Out'}
+              <LogOut className="h-3.5 w-3.5" />
+              <span>{isLoggingOut ? 'Logging out...' : 'Log Out'}</span>
             </button>
           </div>
+
+          {/* Mobile Hamburger Trigger */}
+          <button
+            type="button"
+            onClick={() => setIsMobileMenuOpen((prev) => !prev)}
+            className="md:hidden inline-flex items-center justify-center p-2 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 transition-colors"
+            aria-label={isMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="mobile-nav-menu"
+          >
+            {isMobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
         </div>
+
+        {/* Mobile Hamburger Drawer */}
+        {isMobileMenuOpen && (
+          <nav
+            id="mobile-nav-menu"
+            aria-label="Mobile navigation"
+            className="md:hidden border-t border-slate-200 bg-white px-4 py-4 space-y-3 shadow-md"
+          >
+            <div className="px-3 py-2 bg-slate-50 rounded-lg border border-slate-200">
+              <p className="text-xs font-semibold text-slate-900 truncate">{displayName}</p>
+              {displayEmail && (
+                <p className="text-xs text-slate-500 truncate mt-0.5">{displayEmail}</p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('kanban');
+                  setIsMobileMenuOpen(false);
+                }}
+                className={`flex items-center justify-center space-x-1.5 py-2 px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                  viewMode === 'kanban'
+                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                    : 'bg-white text-slate-700 border-slate-200'
+                }`}
+              >
+                <LayoutGrid className="h-4 w-4" />
+                <span>Board View</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('table');
+                  setIsMobileMenuOpen(false);
+                }}
+                className={`flex items-center justify-center space-x-1.5 py-2 px-3 rounded-lg text-xs font-semibold border transition-colors ${
+                  viewMode === 'table'
+                    ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                    : 'bg-white text-slate-700 border-slate-200'
+                }`}
+              >
+                <TableIcon className="h-4 w-4" />
+                <span>Table View</span>
+              </button>
+            </div>
+
+            <div className="flex flex-col space-y-2 pt-1">
+              <button
+                type="button"
+                onClick={handleOpenCreate}
+                className="w-full inline-flex items-center justify-center space-x-2 py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Create New Task</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  loadTasks();
+                }}
+                disabled={isLoadingTasks}
+                className="w-full inline-flex items-center justify-center space-x-2 py-2 px-4 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-lg border border-slate-200 transition-colors disabled:opacity-50"
+              >
+                <RefreshCw className={`h-4 w-4 ${isLoadingTasks ? 'animate-spin' : ''}`} />
+                <span>Refresh Tasks</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                className="w-full inline-flex items-center justify-center space-x-2 py-2 px-4 bg-red-50 hover:bg-red-100 text-red-700 text-sm font-medium rounded-lg border border-red-200 transition-colors disabled:opacity-50"
+              >
+                <LogOut className="h-4 w-4" />
+                <span>{isLoggingOut ? 'Logging out...' : 'Log Out'}</span>
+              </button>
+            </div>
+          </nav>
+        )}
       </header>
 
       {/* Main Container */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8">
         {/* Welcome Section */}
-        <div className="bg-white rounded-xl border border-slate-200 p-6 mb-6 shadow-sm">
+        <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 mb-6 shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h1 className="text-2xl font-bold text-slate-900">
+            <div className="min-w-0">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 break-words">
                 Welcome back, <span className="text-indigo-600">{displayName}</span>!
               </h1>
-              <p className="text-slate-600 text-sm mt-1">
-                Full BaaS CRUD Architecture & Real-Time Analytical Visualizations
+              <p className="text-slate-600 text-xs sm:text-sm mt-1">
+                Full BaaS CRUD Architecture, Gemini AI Sub-steps & Real-Time Analytics
               </p>
             </div>
             <button
+              type="button"
               onClick={loadTasks}
               disabled={isLoadingTasks}
               className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-medium border border-slate-300 transition-colors self-start sm:self-auto"
@@ -382,7 +479,7 @@ export default function DashboardClient({ initialUser }) {
         {loadError && (
           <div
             role="alert"
-            className="bg-red-50 border-l-4 border-red-500 p-4 mb-6 rounded-r-lg shadow-sm flex items-center justify-between gap-4"
+            className="bg-red-50 border-l-4 border-red-500 p-4 mb-6 rounded-r-lg shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
             <div className="flex items-start space-x-3">
               <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
@@ -397,7 +494,7 @@ export default function DashboardClient({ initialUser }) {
               type="button"
               onClick={loadTasks}
               disabled={isLoadingTasks}
-              className="whitespace-nowrap px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors disabled:opacity-50"
+              className="whitespace-nowrap px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors disabled:opacity-50 self-start sm:self-auto"
             >
               Retry
             </button>
@@ -422,12 +519,13 @@ export default function DashboardClient({ initialUser }) {
 
         {/* Main Task Grid / Board */}
         {isLoadingTasks ? (
-          <div className="bg-white rounded-xl border border-slate-200 p-16 flex flex-col items-center justify-center space-y-3">
-            <Loader2 className="h-8 w-8 text-indigo-600 animate-spin" />
-            <p className="text-sm font-medium text-slate-600">
-              Hydrating task state from Supabase BaaS...
-            </p>
-          </div>
+          <DashboardSkeleton viewMode={viewMode} />
+        ) : filteredTasks.length === 0 ? (
+          <EmptyTasksState
+            mode={tasks.length === 0 ? 'empty' : 'filtered'}
+            onCreateTask={handleOpenCreate}
+            onResetFilters={handleResetFilters}
+          />
         ) : viewMode === 'kanban' ? (
           <KanbanBoard
             tasks={filteredTasks}
