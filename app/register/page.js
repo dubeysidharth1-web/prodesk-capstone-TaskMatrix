@@ -123,11 +123,11 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+    <main className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
       <div className="w-full max-w-md bg-white rounded-lg border border-slate-200 shadow-sm p-6 sm:p-8">
         <div className="mb-6 text-center">
           <h1 className="text-xl font-bold text-slate-900">Create an Account</h1>
-          <p className="text-sm text-slate-500 mt-1">Get started with TaskMatrix Agile Management</p>
+          <p className="text-sm text-slate-600 mt-1">Get started with TaskMatrix Agile Management</p>
         </div>
 
         {serverError && (
@@ -266,13 +266,13 @@ export default function RegisterPage() {
           </form>
         )}
 
-        <div className="mt-6 text-center text-sm text-slate-500">
+        <div className="mt-6 text-center text-sm text-slate-600">
           Already have an account?{' '}
           <Link href="/login" className="text-indigo-600 hover:text-indigo-700 font-medium">
             Sign In
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

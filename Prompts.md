@@ -329,3 +329,21 @@ This document records planned approaches and AI-assisted planning questions. It 
 - Created `components/dashboard/DashboardSkeleton.js` for Kanban and Table loading states.
 - Created `components/dashboard/EmptyTasksState.js` with `+ Create Your First Task` and `Reset Filters` CTAs.
 - Added `tests/ai-substeps.test.mjs` covering AI payload validation, strict prompt formatting, JSON response parsing, and description formatting.
+
+
+---
+
+## 12. Sprint 17 — Deployment & Go Live (WPO & Lighthouse Accessibility)
+
+### Prompt 19 — Track A: Production Compilation, Lazy Loading & Lighthouse 90+ Audit
+
+**Prompt:**
+> Prepare TaskMatrix for Sprint 17 Track A production launch and Lighthouse 90+ Performance & Accessibility verification:
+> 1. Lazy-load the Recharts analytics bundle (`AnalyticsSection`) via `next/dynamic` (`ssr: false`) with an inline skeleton fallback to trim initial `/dashboard` First Load JS.
+> 2. Add semantic `<main>` landmarks on `/login` and `/register`, link `<label htmlFor>` + `id` attributes across `TaskModal`, add `aria-label` attributes to icon-only buttons and inline `<select>` controls in `KanbanBoard`, `TaskTableView`, and `TaskFilters`, fix sequential heading order, and tighten WCAG AA slate text contrast.
+> 3. Verify `npm run build` compiles cleanly with zero errors prior to pushing to Vercel production.
+
+**Implementation Outcome:**
+- Updated `app/login/page.js` and `app/register/page.js` with semantic `<main>` landmarks and higher-contrast slate copy.
+- Updated `app/dashboard/DashboardClient.js` to lazy-load `AnalyticsSection` via `next/dynamic` and fix alert heading hierarchy.
+- Updated `components/dashboard/TaskModal.js`, `components/dashboard/TaskFilters.js`, `components/dashboard/TaskTableView.js`, and `components/dashboard/KanbanBoard.js` with linked form labels, `aria-label` accessible names, and `text-slate-500`/`600` contrast improvements.

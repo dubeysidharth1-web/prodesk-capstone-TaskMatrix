@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useMemo, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { createClient } from '@/lib/supabase/client';
@@ -12,7 +13,6 @@ import {
   deleteExistingTask,
 } from '@/lib/supabase/tasks';
 
-import AnalyticsSection from '@/components/dashboard/AnalyticsSection';
 import TaskFilters from '@/components/dashboard/TaskFilters';
 import KanbanBoard from '@/components/dashboard/KanbanBoard';
 import TaskTableView from '@/components/dashboard/TaskTableView';
@@ -21,6 +21,26 @@ import DeleteConfirmModal from '@/components/dashboard/DeleteConfirmModal';
 import SchemaNoticeBanner from '@/components/dashboard/SchemaNoticeBanner';
 import DashboardSkeleton from '@/components/dashboard/DashboardSkeleton';
 import EmptyTasksState from '@/components/dashboard/EmptyTasksState';
+
+const AnalyticsSection = dynamic(
+  () => import('@/components/dashboard/AnalyticsSection'),
+  {
+    ssr: false,
+    loading: () => (
+      <section
+        aria-label="Loading analytics"
+        className="bg-white rounded-xl border border-slate-200 p-4 sm:p-6 mb-6 shadow-sm animate-pulse"
+      >
+        <div className="h-6 w-48 bg-slate-200 rounded mb-4" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {[0, 1, 2, 3].map((idx) => (
+            <div key={idx} className="h-20 bg-slate-100 rounded-lg border border-slate-200" />
+          ))}
+        </div>
+      </section>
+    ),
+  }
+);
 import {
   AlertCircle,
   RefreshCw,
@@ -320,7 +340,7 @@ export default function DashboardClient({ initialUser }) {
                 TaskMatrix
               </span>
               <span className="text-[10px] text-indigo-600 uppercase font-semibold tracking-wider block truncate">
-                Sprint 16 AI & Polish
+                Production Workspace
               </span>
             </div>
           </div>
@@ -484,9 +504,9 @@ export default function DashboardClient({ initialUser }) {
             <div className="flex items-start space-x-3">
               <AlertCircle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
               <div>
-                <h4 className="text-sm font-semibold text-red-900">
+                <p className="text-sm font-semibold text-red-900">
                   Unable to load tasks
-                </h4>
+                </p>
                 <p className="text-xs text-red-700 mt-0.5">{loadError}</p>
               </div>
             </div>

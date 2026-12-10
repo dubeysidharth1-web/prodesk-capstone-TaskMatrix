@@ -64,7 +64,7 @@ export default function KanbanBoard({
             {/* Task Card List */}
             <div className="p-3 flex-1 space-y-3 overflow-y-auto">
               {columnTasks.length === 0 ? (
-                <div className="h-36 flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-lg text-slate-400 text-xs text-center px-4">
+                <div className="h-36 flex flex-col items-center justify-center border-2 border-dashed border-slate-200 rounded-lg text-slate-500 text-xs text-center px-4">
                   <span>No tasks in {column.title}</span>
                 </div>
               ) : (
@@ -121,35 +121,38 @@ export default function KanbanBoard({
                         <div className="flex items-center space-x-1">
                           {column.id !== 'todo' && (
                             <button
+                              type="button"
                               onClick={() =>
                                 onStatusChange(
                                   task.id,
                                   column.id === 'done' ? 'in_progress' : 'todo'
                                 )
                               }
-                              className="text-slate-400 hover:text-indigo-600 p-1 rounded hover:bg-slate-100 transition-colors"
+                              className="text-slate-500 hover:text-indigo-600 p-1 rounded hover:bg-slate-100 transition-colors"
                               title="Move back"
+                              aria-label={`Move ${task.title} back`}
                             >
-                              <ArrowLeft className="h-3.5 w-3.5" />
+                              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                             </button>
                           )}
 
                           {column.id !== 'done' && (
                             <button
+                              type="button"
                               onClick={() =>
                                 onStatusChange(
                                   task.id,
                                   column.id === 'todo' ? 'in_progress' : 'done'
                                 )
                               }
-                              className="inline-flex items-center space-x-1 text-[11px] font-medium text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 px-2 py-1 rounded transition-colors"
+                              className="inline-flex items-center space-x-1 text-[11px] font-medium text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 px-2 py-1 rounded transition-colors"
                               title={`Advance to ${column.id === 'todo' ? 'In Progress' : 'Done'}`}
                             >
                               <span>{column.id === 'todo' ? 'Start' : 'Complete'}</span>
                               {column.id === 'todo' ? (
-                                <ArrowRight className="h-3 w-3" />
+                                <ArrowRight className="h-3 w-3" aria-hidden="true" />
                               ) : (
-                                <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                                <CheckCircle2 className="h-3 w-3 text-emerald-600" aria-hidden="true" />
                               )}
                             </button>
                           )}
@@ -158,18 +161,22 @@ export default function KanbanBoard({
                         {/* Edit & Delete Action Buttons */}
                         <div className="flex items-center space-x-1">
                           <button
+                            type="button"
                             onClick={() => onEditTask(task)}
-                            className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors"
+                            className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors"
                             title="Edit Task"
+                            aria-label={`Edit task ${task.title}`}
                           >
-                            <Edit3 className="h-3.5 w-3.5" />
+                            <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                           <button
+                            type="button"
                             onClick={() => onDeleteTask(task)}
-                            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                            className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
                             title="Delete Task"
+                            aria-label={`Delete task ${task.title}`}
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           </button>
                         </div>
                       </div>

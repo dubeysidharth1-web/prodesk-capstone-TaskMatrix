@@ -64,6 +64,7 @@ export default function TaskTableView({
                     <select
                       value={task.status}
                       onChange={(e) => onStatusChange(task.id, e.target.value)}
+                      aria-label={`Change status for ${task.title}`}
                       className={`text-xs font-semibold py-1 px-2.5 rounded-full border border-transparent focus:outline-none cursor-pointer ${status.badge}`}
                     >
                       <option value="todo">To Do</option>
@@ -84,18 +85,22 @@ export default function TaskTableView({
                   <td className="py-3.5 px-4 text-right">
                     <div className="flex items-center justify-end space-x-2">
                       <button
+                        type="button"
                         onClick={() => onEditTask(task)}
-                        className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors"
+                        className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors"
                         title="Edit Task"
+                        aria-label={`Edit task ${task.title}`}
                       >
-                        <Edit3 className="h-4 w-4" />
+                        <Edit3 className="h-4 w-4" aria-hidden="true" />
                       </button>
                       <button
+                        type="button"
                         onClick={() => onDeleteTask(task)}
-                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
+                        className="p-1.5 text-slate-500 hover:text-red-600 hover:bg-red-50 rounded transition-colors"
                         title="Delete Task"
+                        aria-label={`Delete task ${task.title}`}
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>
                     </div>
                   </td>

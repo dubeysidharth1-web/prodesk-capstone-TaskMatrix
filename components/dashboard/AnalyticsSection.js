@@ -15,8 +15,6 @@ import {
   YAxis,
   Tooltip,
   Cell,
-  PieChart,
-  Pie,
 } from 'recharts';
 import {
   CheckCircle2,
